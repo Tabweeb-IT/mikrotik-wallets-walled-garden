@@ -1,0 +1,39 @@
+{
+/ip firewall address;
+remove [find where list~"WALLETSBYJUNAID"];
+:do {add address=82.114.179.217 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.183.91 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.183.87 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.181.171 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.183.172 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.178.27 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.170.6 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.181.186 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=w-jaib.com list=WALLETSBYJUNAID;} on-error={};
+:do {add address=jaib.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api.e-jaib.com list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api.jaib.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api3.jaib.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=www.w-jaib.com list=WALLETSBYJUNAID;} on-error={};
+:do {add address=ahd.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api.ahd.com.ye list=WALLETSBYJUNAID;} on-error={};
+/ip hotspot walled-garden ip;
+remove [find where dst-address-list~"WALLETSBYJUNAID"];
+add action=accept disabled=no !dst-address dst-address-list=WALLETSBYJUNAID !dst-port !protocol !src-address !src-address-list;
+
+
+:foreach i in=[/ip pool find] do={:do {/ip firewall address-list add address=[/ip pool get $i ranges] list="NETWORK"} on-error={};};
+
+/ip firewall raw;
+remove [find where dst-address-list~"WALLETSBYJUNAID"];
+:do {add action=accept chain=prerouting dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp place-before=([/ip firewall raw find where !dynamic]->1);} on-error={add action=accept chain=prerouting dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp;};
+:local placeBefor 0;
+:do {:set placeBefor ([/ip firewall filter find where !dynamic]->0);} on-error={};
+/ip firewall filter;
+remove [find where dst-address-list~"WALLETSBYJUNAID" || address-list~"WALLETSBYJUNAID"];
+:do {add action=accept chain=forward comment="WALLETSBYJUNAID allow 10mb free" connection-bytes=0-10485760 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp place-before=$placeBefor;} on-error={add action=accept chain=forward comment="WALLETSBYJUNAID allow 10mb free" connection-bytes=0-10485760 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp;};
+:do {add action=drop chain=forward comment="WALLETSBYJUNAID drop after 10mb free" connection-bytes=10485761-0 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp place-before=$placeBefor;} on-error={add action=drop chain=forward comment="WALLETSBYJUNAID drop after 10mb free" connection-bytes=10485761-0 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp;};
+:do {add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.jaib.com.ye place-before=$placeBefor;} on-error={add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.jaib.com.ye;};
+:do {add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.ahd.com.ye place-before=$placeBefor;} on-error={add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.ahd.com.ye;};
+:do {add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.e-jaib.com place-before=$placeBefor;} on-error={add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.e-jaib.com;};
+}

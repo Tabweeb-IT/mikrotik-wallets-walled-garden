@@ -1,0 +1,10 @@
+{
+/ip firewall address;
+remove [find where list~"WALLETSBYJUNAID"];
+/ip hotspot walled-garden ip;
+remove [find where dst-address-list~"WALLETSBYJUNAID"];
+/ip firewall raw;
+remove [find where dst-address-list~"WALLETSBYJUNAID"];
+/ip firewall filter;
+remove [find where dst-address-list~"WALLETSBYJUNAID" || address-list~"WALLETSBYJUNAID"];
+}

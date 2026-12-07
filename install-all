@@ -1,0 +1,62 @@
+# Tabweeb Wallets Walled Garden
+# Jaib | OneCash | Floosak
+# Managed IPv4 HotSpot access for wallet destinations, all protocols and ports.
+# Includes wallet-only source NAT (masquerade) for unauthenticated HotSpot clients.
+# No RAW, Filter, TLS collector or traffic quota changes.
+{
+    :local walletList "TABWEEB-WALLETS";
+    :local jaibTag "TABWEEB-WALLETS:JAIB";
+    :local oneCashTag "TABWEEB-WALLETS:ONECASH";
+    :local floosakTag "TABWEEB-WALLETS:FLOOSAK";
+    :local ruleTag "TABWEEB-WALLETS:ACCESS";
+    :local natTag "TABWEEB-WALLETS:MASQUERADE";
+
+    :local jaibIPs {"82.114.179.217";"82.114.183.91";"82.114.183.87";"82.114.181.171";"82.114.183.172";"82.114.178.27";"82.114.170.6";"82.114.181.186"};
+    :local jaibHosts {"w-jaib.com";"jaib.com.ye";"api.e-jaib.com";"api.jaib.com.ye";"api3.jaib.com.ye";"www.w-jaib.com";"ahd.com.ye";"api.ahd.com.ye"};
+    :local oneCashIPs {"82.114.171.42"};
+    :local floosakIPs {"82.114.179.57";"82.114.183.238"};
+    :local floosakHosts {"floosak.ye";"cmc.qchosts.com";"cmc.floosak.ye"};
+
+    :log info "Tabweeb Wallets: installation started";
+
+    # Remove only entries managed by this installer.
+    /ip firewall nat remove [find where comment=$natTag and dynamic=no];
+    /ip hotspot walled-garden ip remove [find where comment=$ruleTag and dynamic=no];
+    /ip hotspot walled-garden remove [find where comment=$jaibTag];
+    /ip hotspot walled-garden remove [find where comment=$floosakTag];
+    /ip firewall address-list remove [find where list=$walletList and comment=$jaibTag and dynamic=no];
+    /ip firewall address-list remove [find where list=$walletList and comment=$oneCashTag and dynamic=no];
+    /ip firewall address-list remove [find where list=$walletList and comment=$floosakTag and dynamic=no];
+
+    # Jaib
+    :foreach ipAddr in=$jaibIPs do={
+        /ip firewall address-list add list=$walletList address=$ipAddr comment=$jaibTag;
+    };
+    :foreach hostName in=$jaibHosts do={
+        /ip firewall address-list add list=$walletList address=$hostName comment=$jaibTag;
+        /ip hotspot walled-garden add action=allow dst-host=$hostName comment=$jaibTag;
+    };
+
+    # OneCash
+    :foreach ipAddr in=$oneCashIPs do={
+        /ip firewall address-list add list=$walletList address=$ipAddr comment=$oneCashTag;
+    };
+
+    # Floosak
+    :foreach ipAddr in=$floosakIPs do={
+        /ip firewall address-list add list=$walletList address=$ipAddr comment=$floosakTag;
+    };
+    :foreach hostName in=$floosakHosts do={
+        /ip firewall address-list add list=$walletList address=$hostName comment=$floosakTag;
+        /ip hotspot walled-garden add action=allow dst-host=$hostName comment=$floosakTag;
+    };
+
+    # Permit all protocols and ports to wallet destinations before HotSpot authentication.
+    /ip hotspot walled-garden ip add action=accept disabled=no dst-address-list=$walletList comment=$ruleTag;
+
+    # Wallet-only masquerade. Preserve priority of existing NAT rules.
+    /ip firewall nat add chain=srcnat action=masquerade hotspot=from-client,!auth dst-address-list=$walletList comment=$natTag;
+
+    :log info "Tabweeb Wallets: installation completed";
+    :put "Tabweeb Wallets installed: Jaib, OneCash, Floosak";
+}

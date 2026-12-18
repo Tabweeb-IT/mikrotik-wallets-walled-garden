@@ -1,62 +1,178 @@
-# Tabweeb Wallets Walled Garden
-# Jaib | OneCash | Floosak
-# Managed IPv4 HotSpot access for wallet destinations, all protocols and ports.
-# Includes wallet-only source NAT (masquerade) for unauthenticated HotSpot clients.
-# No RAW, Filter, TLS collector or traffic quota changes.
 {
-    :local walletList "TABWEEB-WALLETS";
-    :local jaibTag "TABWEEB-WALLETS:JAIB";
-    :local oneCashTag "TABWEEB-WALLETS:ONECASH";
-    :local floosakTag "TABWEEB-WALLETS:FLOOSAK";
-    :local ruleTag "TABWEEB-WALLETS:ACCESS";
-    :local natTag "TABWEEB-WALLETS:MASQUERADE";
+/ip firewall address;
+remove [find where list~"WALLETSBYJUNAID"];
+:do {add address=82.114.179.217 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.183.91 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.183.87 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.181.171 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.183.172 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.178.27 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.170.6 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=82.114.181.186 list=WALLETSBYJUNAID;} on-error={};
+:do {add address=w-jaib.com list=WALLETSBYJUNAID;} on-error={};
+:do {add address=jaib.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api.e-jaib.com list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api.jaib.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api3.jaib.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=www.w-jaib.com list=WALLETSBYJUNAID;} on-error={};
+:do {add address=ahd.com.ye list=WALLETSBYJUNAID;} on-error={};
+:do {add address=api.ahd.com.ye list=WALLETSBYJUNAID;} on-error={};
+/ip hotspot walled-garden ip;
+remove [find where dst-address-list~"WALLETSBYJUNAID"];
+add action=accept disabled=no !dst-address dst-address-list=WALLETSBYJUNAID !dst-port !protocol !src-address !src-address-list;
 
-    :local jaibIPs {"82.114.179.217";"82.114.183.91";"82.114.183.87";"82.114.181.171";"82.114.183.172";"82.114.178.27";"82.114.170.6";"82.114.181.186"};
-    :local jaibHosts {"w-jaib.com";"jaib.com.ye";"api.e-jaib.com";"api.jaib.com.ye";"api3.jaib.com.ye";"www.w-jaib.com";"ahd.com.ye";"api.ahd.com.ye"};
-    :local oneCashIPs {"82.114.171.42"};
-    :local floosakIPs {"82.114.179.57";"82.114.183.238"};
-    :local floosakHosts {"floosak.ye";"cmc.qchosts.com";"cmc.floosak.ye"};
 
-    :log info "Tabweeb Wallets: installation started";
+:foreach i in=[/ip pool find] do={:do {/ip firewall address-list add address=[/ip pool get $i ranges] list="NETWORK"} on-error={};};
 
-    # Remove only entries managed by this installer.
-    /ip firewall nat remove [find where comment=$natTag and dynamic=no];
-    /ip hotspot walled-garden ip remove [find where comment=$ruleTag and dynamic=no];
-    /ip hotspot walled-garden remove [find where comment=$jaibTag];
-    /ip hotspot walled-garden remove [find where comment=$floosakTag];
-    /ip firewall address-list remove [find where list=$walletList and comment=$jaibTag and dynamic=no];
-    /ip firewall address-list remove [find where list=$walletList and comment=$oneCashTag and dynamic=no];
-    /ip firewall address-list remove [find where list=$walletList and comment=$floosakTag and dynamic=no];
+/ip firewall raw;
+remove [find where dst-address-list~"WALLETSBYJUNAID"];
+:do {add action=accept chain=prerouting dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp place-before=([/ip firewall raw find where !dynamic]->1);} on-error={add action=accept chain=prerouting dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp;};
+:local placeBefor 0;
+:do {:set placeBefor ([/ip firewall filter find where !dynamic]->0);} on-error={};
+/ip firewall filter;
+remove [find where dst-address-list~"WALLETSBYJUNAID" || address-list~"WALLETSBYJUNAID"];
+:do {add action=accept chain=forward comment="WALLETSBYJUNAID allow 10mb free" connection-bytes=0-10485760 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp place-before=$placeBefor;} on-error={add action=accept chain=forward comment="WALLETSBYJUNAID allow 10mb free" connection-bytes=0-10485760 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp;};
+:do {add action=drop chain=forward comment="WALLETSBYJUNAID drop after 10mb free" connection-bytes=10485761-0 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp place-before=$placeBefor;} on-error={add action=drop chain=forward comment="WALLETSBYJUNAID drop after 10mb free" connection-bytes=10485761-0 dst-address-list=WALLETSBYJUNAID hotspot=from-client,!auth protocol=tcp;};
+:do {add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.jaib.com.ye place-before=$placeBefor;} on-error={add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.jaib.com.ye;};
+:do {add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.ahd.com.ye place-before=$placeBefor;} on-error={add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.ahd.com.ye;};
+:do {add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.e-jaib.com place-before=$placeBefor;} on-error={add action=add-dst-to-address-list address-list=WALLETSBYJUNAID address-list-timeout=2d chain=forward comment="WALLETSBYJUNAID ip Collector" dst-address-list=!NETWORK protocol=tcp tls-host=*.e-jaib.com;};
+}
 
-    # Jaib
-    :foreach ipAddr in=$jaibIPs do={
-        /ip firewall address-list add list=$walletList address=$ipAddr comment=$jaibTag;
-    };
-    :foreach hostName in=$jaibHosts do={
-        /ip firewall address-list add list=$walletList address=$hostName comment=$jaibTag;
-        /ip hotspot walled-garden add action=allow dst-host=$hostName comment=$jaibTag;
-    };
+# Tabweeb IT - OneCash and Floosak: same access policy as Jaib
+# Each wallet has its own address list and TCP connection quota.
+{
+    :local addressErrors 0;
 
     # OneCash
-    :foreach ipAddr in=$oneCashIPs do={
-        /ip firewall address-list add list=$walletList address=$ipAddr comment=$oneCashTag;
+    :do {
+        :local walletList "TABWEEB-ONECASH";
+        :local accessTag ($walletList . ":ACCESS");
+        :local rawTag ($walletList . ":RAW");
+        :local allowTag ($walletList . ":ALLOW-10M");
+        :local dropTag ($walletList . ":DROP-10M");
+        :local tlsTag ($walletList . ":TLS");
+
+        # Refresh only rules belonging to this wallet.
+        /ip firewall address-list remove [find where list=$walletList];
+        /ip hotspot walled-garden ip remove [find where comment=$accessTag and dynamic=no];
+        /ip firewall raw remove [find where comment=$rawTag and dynamic=no];
+        /ip firewall filter remove [find where comment=$allowTag and dynamic=no];
+        /ip firewall filter remove [find where comment=$dropTag and dynamic=no];
+        /ip firewall filter remove [find where comment=$tlsTag and dynamic=no];
+
+        :foreach walletAddress in={"82.114.171.42"} do={
+            :do {
+                /ip firewall address-list add list=$walletList address=$walletAddress;
+            } on-error={
+                :set addressErrors ($addressErrors + 1);
+                :log warning ("Tabweeb Wallets: OneCash address failed: " . $walletAddress);
+            };
+        };
+
+        /ip hotspot walled-garden ip add action=accept disabled=no dst-address-list=$walletList comment=$accessTag;
+
+        # RAW: allow this wallet's unauthenticated TCP traffic before static rules.
+        :do {
+            /ip firewall raw add action=accept chain=prerouting dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp comment=$rawTag place-before=([/ip firewall raw find where !dynamic]->0);
+        } on-error={
+            /ip firewall raw add action=accept chain=prerouting dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp comment=$rawTag;
+        };
+
+        # Filter: same 10 MiB TCP policy as the original Jaib block.
+        :local placeBefore ([/ip firewall filter find where !dynamic]->0);
+        :do {
+            /ip firewall filter add action=accept chain=forward comment=$allowTag connection-bytes=0-10485760 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp place-before=$placeBefore;
+        } on-error={
+            /ip firewall filter add action=accept chain=forward comment=$allowTag connection-bytes=0-10485760 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp;
+        };
+        :do {
+            /ip firewall filter add action=drop chain=forward comment=$dropTag connection-bytes=10485761-0 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp place-before=$placeBefore;
+        } on-error={
+            /ip firewall filter add action=drop chain=forward comment=$dropTag connection-bytes=10485761-0 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp;
+        };
+        # TLS collector: no verified application/API hostname; static IP only.
+    } on-error={
+        :set addressErrors ($addressErrors + 1);
+        :log warning "Tabweeb Wallets: OneCash rule installation failed";
     };
 
     # Floosak
-    :foreach ipAddr in=$floosakIPs do={
-        /ip firewall address-list add list=$walletList address=$ipAddr comment=$floosakTag;
+    :do {
+        :local walletList "TABWEEB-FLOOSAK";
+        :local accessTag ($walletList . ":ACCESS");
+        :local rawTag ($walletList . ":RAW");
+        :local allowTag ($walletList . ":ALLOW-10M");
+        :local dropTag ($walletList . ":DROP-10M");
+        :local tlsTag ($walletList . ":TLS");
+
+        # Refresh only rules belonging to this wallet.
+        /ip firewall address-list remove [find where list=$walletList];
+        /ip hotspot walled-garden ip remove [find where comment=$accessTag and dynamic=no];
+        /ip firewall raw remove [find where comment=$rawTag and dynamic=no];
+        /ip firewall filter remove [find where comment=$allowTag and dynamic=no];
+        /ip firewall filter remove [find where comment=$dropTag and dynamic=no];
+        /ip firewall filter remove [find where comment=$tlsTag and dynamic=no];
+
+        :foreach walletAddress in={"82.114.179.57";"82.114.183.238";"floosak.ye";"cmc.qchosts.com";"cmc.floosak.ye"} do={
+            :do {
+                /ip firewall address-list add list=$walletList address=$walletAddress;
+            } on-error={
+                :set addressErrors ($addressErrors + 1);
+                :log warning ("Tabweeb Wallets: Floosak address failed: " . $walletAddress);
+            };
+        };
+
+        /ip hotspot walled-garden ip add action=accept disabled=no dst-address-list=$walletList comment=$accessTag;
+
+        # RAW: allow this wallet's unauthenticated TCP traffic before static rules.
+        :do {
+            /ip firewall raw add action=accept chain=prerouting dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp comment=$rawTag place-before=([/ip firewall raw find where !dynamic]->0);
+        } on-error={
+            /ip firewall raw add action=accept chain=prerouting dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp comment=$rawTag;
+        };
+
+        # Filter: same 10 MiB TCP policy as the original Jaib block.
+        :local placeBefore ([/ip firewall filter find where !dynamic]->0);
+        :do {
+            /ip firewall filter add action=accept chain=forward comment=$allowTag connection-bytes=0-10485760 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp place-before=$placeBefore;
+        } on-error={
+            /ip firewall filter add action=accept chain=forward comment=$allowTag connection-bytes=0-10485760 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp;
+        };
+        :do {
+            /ip firewall filter add action=drop chain=forward comment=$dropTag connection-bytes=10485761-0 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp place-before=$placeBefore;
+        } on-error={
+            /ip firewall filter add action=drop chain=forward comment=$dropTag connection-bytes=10485761-0 dst-address-list=$walletList hotspot=from-client,!auth protocol=tcp;
+        };
+
+        # TLS address collection, using the original Jaib 2-day timeout.
+        :foreach tlsPattern in={"floosak.ye";"*.floosak.ye";"cmc.qchosts.com"} do={
+            :do {
+                /ip firewall filter add action=add-dst-to-address-list address-list=$walletList address-list-timeout=2d chain=forward comment=$tlsTag dst-address-list=!NETWORK protocol=tcp tls-host=$tlsPattern place-before=$placeBefore;
+            } on-error={
+                /ip firewall filter add action=add-dst-to-address-list address-list=$walletList address-list-timeout=2d chain=forward comment=$tlsTag dst-address-list=!NETWORK protocol=tcp tls-host=$tlsPattern;
+            };
+        };
+    } on-error={
+        :set addressErrors ($addressErrors + 1);
+        :log warning "Tabweeb Wallets: Floosak rule installation failed";
     };
-    :foreach hostName in=$floosakHosts do={
-        /ip firewall address-list add list=$walletList address=$hostName comment=$floosakTag;
-        /ip hotspot walled-garden add action=allow dst-host=$hostName comment=$floosakTag;
+
+    # Remove superseded rules ONLY after both new wallet blocks were installed.
+    :if ($addressErrors = 0) do={
+        /ip hotspot walled-garden ip remove [find where comment="TABWEEB-WALLETS:ACCESS" and dynamic=no];
+        /ip hotspot walled-garden remove [find where comment="TABWEEB-WALLETS:JAIB"];
+        /ip hotspot walled-garden remove [find where comment="TABWEEB-WALLETS:FLOOSAK"];
+        /ip firewall nat remove [find where comment="TABWEEB-WALLETS:MASQUERADE" and dynamic=no];
+        /ip firewall address-list remove [find where list="TABWEEB-WALLETS" and comment="TABWEEB-WALLETS:JAIB" and dynamic=no];
+        /ip firewall address-list remove [find where list="TABWEEB-WALLETS" and comment="TABWEEB-WALLETS:ONECASH" and dynamic=no];
+        /ip firewall address-list remove [find where list="TABWEEB-WALLETS" and comment="TABWEEB-WALLETS:FLOOSAK" and dynamic=no];
+        /ip hotspot walled-garden ip remove [find where comment="Tabweeb Wallets - OneCash" and dynamic=no];
+        /ip hotspot walled-garden ip remove [find where comment="Tabweeb Wallets - Floosak" and dynamic=no];
+        /ip hotspot walled-garden remove [find where comment="Tabweeb Wallets - Floosak"];
+        :log info "Tabweeb Wallets: installation completed";
+        :put "Tabweeb Wallets installed: Jaib, OneCash, Floosak";
+    } else={
+        :log warning ("Tabweeb Wallets: errors; previous unified rules not removed: " . $addressErrors);
+        :put ("Tabweeb Wallets: completed with errors: " . $addressErrors);
     };
-
-    # Permit all protocols and ports to wallet destinations before HotSpot authentication.
-    /ip hotspot walled-garden ip add action=accept disabled=no dst-address-list=$walletList comment=$ruleTag;
-
-    # Wallet-only masquerade. Preserve priority of existing NAT rules.
-    /ip firewall nat add chain=srcnat action=masquerade hotspot=from-client,!auth dst-address-list=$walletList comment=$natTag;
-
-    :log info "Tabweeb Wallets: installation completed";
-    :put "Tabweeb Wallets installed: Jaib, OneCash, Floosak";
 }
